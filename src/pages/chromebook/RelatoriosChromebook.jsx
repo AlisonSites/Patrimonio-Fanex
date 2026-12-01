@@ -46,6 +46,7 @@ const COLUNAS = {
     { key: 'dias', label: 'Dias' },
     { key: 'quebra', label: 'Quebra' },
     { key: 'ticket', label: 'Ticket Geekie' },
+    { key: 'assistencia', label: 'Assistência' },
     { key: 'custo', label: 'Custo' },
     { key: 'pagador', label: 'Quem paga' },
     { key: 'status', label: 'Status' },
@@ -86,7 +87,7 @@ export default function RelatoriosChromebook() {
       const [cb, emp, man, alu, tur] = await Promise.all([
         supabase.from('chromebooks').select('*, alunos(id,nome,turmas(nome,ano_letivo))').order('numero_serie'),
         supabase.from('emprestimos').select('*, chromebooks(numero_serie), alunos(nome,turmas(nome,ano_letivo)), manutencoes(ticket_geekie)').order('data_retirada', { ascending: false }),
-        supabase.from('manutencoes').select('*, chromebooks(numero_serie,propriedade), alunos(nome)').order('data_ida', { ascending: false }),
+        supabase.from('manutencoes').select('*, chromebooks(numero_serie,propriedade), alunos(nome), assistencias_tecnicas(nome)').order('data_ida', { ascending: false }),
         supabase.from('alunos').select('*, turmas(id,nome,ano_letivo)').order('nome'),
         supabase.from('turmas').select('id,nome,ano_letivo').order('ano_letivo', { ascending: false }).order('nome'),
       ])
@@ -149,6 +150,7 @@ export default function RelatoriosChromebook() {
           dias: diasEntre(m.data_ida, m.data_retorno),
           quebra: tiposQuebraLabel(m.tipos_quebra),
           ticket: m.ticket_geekie,
+          assistencia: m.assistencias_tecnicas?.nome || '-',
           custo: m.custo != null ? formatCurrency(m.custo) : '-',
           custo_num: Number(m.custo) || 0,
           pagador: RESPONSAVEL_CUSTO[m.responsavel_custo] || '-',

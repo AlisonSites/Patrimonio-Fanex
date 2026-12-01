@@ -23,6 +23,7 @@ export const NOMES_TABELAS = {
   chromebooks: 'Chromebook',
   emprestimos: 'Empréstimo',
   manutencoes: 'Manutenção',
+  assistencias_tecnicas: 'Assistência técnica',
 }
 
 const ACOES = {

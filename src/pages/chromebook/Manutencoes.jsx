@@ -17,6 +17,7 @@ import { FaEdit, FaTrash, FaTools, FaIdCard, FaCheck, FaHandHolding } from 'reac
 const EMPTY_FORM = {
   chromebook_id: '',
   aluno_id: '',
+  assistencia_id: '',
   data_ida: todayISO(),
   data_retorno: '',
   tipos_quebra: [],
@@ -38,6 +39,8 @@ export default function Manutencoes() {
   const [chromebooks, setChromebooks] = useState([])
   const [alunos, setAlunos] = useState([])
   const [emprestimosAbertos, setEmprestimosAbertos] = useState([])
+  const [assistencias, setAssistencias] = useState([])
+  const [assistenciaFilter, setAssistenciaFilter] = useState('todos')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [aviso, setAviso] = useState(null)
@@ -56,17 +59,24 @@ export default function Manutencoes() {
   async function load() {
     setLoading(true)
     setError('')
-    const [manRes, cbRes, alunosRes, empRes] = await Promise.all([
+    const [manRes, cbRes, alunosRes, empRes, astRes] = await Promise.all([
       supabase
         .from('manutencoes')
-        .select('*, chromebooks(id,numero_serie,marca,propriedade,aluno_id), alunos(id,nome)')
+        .select('*, chromebooks(id,numero_serie,marca,propriedade,aluno_id), alunos(id,nome), assistencias_tecnicas(id,nome)')
         .order('data_ida', { ascending: false }),
       supabase.from('chromebooks').select('id,numero_serie,marca,propriedade,status,aluno_id,alunos(id,nome)').order('numero_serie'),
       supabase.from('alunos').select('id,nome,status').order('nome'),
       supabase.from('emprestimos').select('id,aluno_id,manutencao_id,chromebooks(numero_serie)').is('data_devolucao', null),
+      supabase.from('assistencias_tecnicas').select('id,nome,status').order('nome'),
     ])
-    if (manRes.error) setError(manRes.error.message)
-    else setRows(manRes.data || [])
+    if (manRes.error) {
+      setError(
+        manRes.error.message.includes('assistencia')
+          ? 'Falta criar o cadastro de assistências técnicas. Execute o script supabase_assistencias_tecnicas.sql no Supabase.'
+          : manRes.error.message
+      )
+    } else setRows(manRes.data || [])
+    setAssistencias(astRes.data || [])
     setChromebooks(cbRes.data || [])
     setAlunos(alunosRes.data || [])
     setEmprestimosAbertos(empRes.data || [])
@@ -92,6 +102,7 @@ export default function Manutencoes() {
     setForm({
       chromebook_id: row.chromebook_id,
       aluno_id: row.aluno_id || '',
+      assistencia_id: row.assistencia_id || '',
       data_ida: row.data_ida || todayISO(),
       data_retorno: row.data_retorno || '',
       tipos_quebra: row.tipos_quebra || [],
@@ -131,6 +142,7 @@ export default function Manutencoes() {
     const payload = {
       chromebook_id: form.chromebook_id,
       aluno_id: form.aluno_id || null,
+      assistencia_id: form.assistencia_id || null,
       data_ida: form.data_ida,
       data_retorno: form.status === 'finalizado' ? form.data_retorno || todayISO() : null,
       tipos_quebra: form.tipos_quebra,
@@ -208,14 +220,30 @@ export default function Manutencoes() {
     const termo = normalizarTexto(search)
     return rows.filter((r) => {
       const matchesSearch = termo
-        ? [r.chromebooks?.numero_serie, r.alunos?.nome, r.ticket_geekie, r.descricao].some((v) => normalizarTexto(v).includes(termo))
+        ? [r.chromebooks?.numero_serie, r.alunos?.nome, r.ticket_geekie, r.descricao, r.assistencias_tecnicas?.nome]
+            .some((v) => normalizarTexto(v).includes(termo))
         : true
       const matchesStatus =
         statusFilter === 'todos' ? true : statusFilter === 'abertas' ? r.status !== 'finalizado' : r.status === statusFilter
       const matchesQuebra = quebraFilter === 'todos' ? true : (r.tipos_quebra || []).includes(quebraFilter)
-      return matchesSearch && matchesStatus && matchesQuebra
+      const matchesAssistencia =
+        assistenciaFilter === 'todos' ? true
+        : assistenciaFilter === 'nenhuma' ? !r.assistencia_id
+        : String(r.assistencia_id) === assistenciaFilter
+      return matchesSearch && matchesStatus && matchesQuebra && matchesAssistencia
     })
-  }, [rows, search, statusFilter, quebraFilter])
+  }, [rows, search, statusFilter, quebraFilter, assistenciaFilter])
+
+  // No formulário: só assistências ativas (e a já escolhida, mesmo se inativa)
+  const assistenciaOptions = useMemo(
+    () => [
+      { value: '', label: 'Não informada' },
+      ...assistencias
+        .filter((a) => a.status === 'ativo' || String(a.id) === String(form.assistencia_id))
+        .map((a) => ({ value: a.id, label: a.status === 'ativo' ? a.nome : `${a.nome} (inativa)` })),
+    ],
+    [assistencias, form.assistencia_id]
+  )
 
   return (
     <div>
@@ -253,6 +281,11 @@ export default function Manutencoes() {
               <option value="todos">Todos os tipos de quebra</option>
               {TIPOS_QUEBRA.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
+            <select className="filter-select" value={assistenciaFilter} onChange={(e) => setAssistenciaFilter(e.target.value)}>
+              <option value="todos">Todas as assistências</option>
+              <option value="nenhuma">Sem assistência</option>
+              {assistencias.map((a) => <option key={a.id} value={String(a.id)}>{a.nome}</option>)}
+            </select>
           </div>
           {podeEditar && <button className="btn btn-primary" onClick={openNew} disabled={chromebooks.length === 0}>+ Registrar Manutenção</button>}
         </div>
@@ -267,7 +300,7 @@ export default function Manutencoes() {
               <thead>
                 <tr>
                   <th>ID</th><th>Chromebook</th><th>Aluno</th><th>Ida</th><th>Dias</th><th>Quebra</th>
-                  <th>Ticket Geekie</th><th>Status</th><th>Substituto</th><th>Ações</th>
+                  <th>Ticket Geekie</th><th>Assistência</th><th>Status</th><th>Substituto</th><th>Ações</th>
                 </tr>
               </thead>
               <tbody>
@@ -288,6 +321,7 @@ export default function Manutencoes() {
                       <td>{diasEntre(row.data_ida, row.data_retorno)}</td>
                       <td>{tiposQuebraLabel(row.tipos_quebra)}</td>
                       <td>{row.ticket_geekie}</td>
+                      <td>{row.assistencias_tecnicas?.nome || '-'}</td>
                       <td><Badge tom={st?.tom}>{st?.label || row.status}</Badge></td>
                       <td>
                         {!doAluno ? '-' : emprestimo ? (
@@ -363,6 +397,15 @@ export default function Manutencoes() {
             <div className="field">
               <label>Ticket da Geekie *</label>
               <input required value={form.ticket_geekie} onChange={(e) => setForm({ ...form, ticket_geekie: e.target.value })} />
+            </div>
+            <div className="field full">
+              <label>Assistência técnica</label>
+              <SearchableSelect
+                value={form.assistencia_id}
+                onChange={(v) => setForm({ ...form, assistencia_id: v })}
+                placeholder="Para qual assistência o Chromebook foi enviado"
+                options={assistenciaOptions}
+              />
             </div>
             <div className="field full">
               <label>Tipo de quebra * (pode marcar mais de um)</label>

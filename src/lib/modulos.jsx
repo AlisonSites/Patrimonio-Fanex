@@ -21,6 +21,7 @@ import {
   FaHistory,
   FaChartPie,
   FaCogs,
+  FaWrench,
 } from 'react-icons/fa'
 
 /**
@@ -63,6 +64,7 @@ export const MODULOS = [
       { chave: 'chromebook.escola_cb', path: '/chromebook/da-escola', label: 'Chromebooks da Escola', icon: <FaSchool />, titulo: 'Chromebooks da Escola', subtitulo: 'Aparelhos da escola disponíveis para empréstimo' },
       { chave: 'chromebook.emprestimos', path: '/chromebook/emprestimos', label: 'Empréstimos', icon: <FaHandHolding />, titulo: 'Empréstimo e Devolução', subtitulo: 'Chromebooks da escola emprestados aos alunos' },
       { chave: 'chromebook.manutencoes', path: '/chromebook/manutencoes', label: 'Manutenção', icon: <FaTools />, titulo: 'Manutenção de Chromebook', subtitulo: 'Aparelhos enviados para conserto' },
+      { chave: 'chromebook.assistencias', path: '/chromebook/assistencias', label: 'Assistências Técnicas', icon: <FaWrench />, titulo: 'Cadastro de Assistência Técnica', subtitulo: 'Empresas que consertam os Chromebooks' },
       { chave: 'chromebook.alunos', path: '/chromebook/alunos', label: 'Alunos', icon: <FaUserGraduate />, titulo: 'Cadastro de Alunos', subtitulo: 'Alunos e suas turmas' },
       { chave: 'chromebook.turmas', path: '/chromebook/turmas', label: 'Turmas', icon: <FaChalkboardTeacher />, titulo: 'Cadastro de Turmas', subtitulo: 'Turmas por unidade e ano letivo' },
       { chave: 'chromebook.relatorios', path: '/chromebook/relatorios', label: 'Relatórios', icon: <FaChartBar />, titulo: 'Relatórios dos Chromebooks', subtitulo: 'Exporte dados em CSV ou PDF', somenteVer: true },
