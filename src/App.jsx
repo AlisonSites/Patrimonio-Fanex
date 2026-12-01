@@ -25,6 +25,7 @@ import Manutencoes from './pages/chromebook/Manutencoes.jsx'
 import Alunos from './pages/chromebook/Alunos.jsx'
 import Turmas from './pages/chromebook/Turmas.jsx'
 import AssistenciasTecnicas from './pages/chromebook/AssistenciasTecnicas.jsx'
+import ConfiguracaoTermos from './pages/chromebook/ConfiguracaoTermos.jsx'
 import RelatoriosChromebook from './pages/chromebook/RelatoriosChromebook.jsx'
 import VisaoGeral from './pages/admin/VisaoGeral.jsx'
 import Auditoria from './pages/admin/Auditoria.jsx'
@@ -70,6 +71,7 @@ export default function App() {
         <Route path="/chromebook/emprestimos" element={p('chromebook.emprestimos', <Emprestimos />)} />
         <Route path="/chromebook/manutencoes" element={p('chromebook.manutencoes', <Manutencoes />)} />
         <Route path="/chromebook/assistencias" element={p('chromebook.assistencias', <AssistenciasTecnicas />)} />
+        <Route path="/chromebook/termos" element={p('chromebook.termos', <ConfiguracaoTermos />)} />
         <Route path="/chromebook/alunos" element={p('chromebook.alunos', <Alunos />)} />
         <Route path="/chromebook/turmas" element={p('chromebook.turmas', <Turmas />)} />
         <Route path="/chromebook/relatorios" element={p('chromebook.relatorios', <RelatoriosChromebook />)} />

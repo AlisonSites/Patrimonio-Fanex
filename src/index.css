@@ -2122,3 +2122,168 @@ table.data-table {
   border-radius: 6px;
   transition: width 0.4s;
 }
+
+/* ---------- Configuração de Termos ---------- */
+.termos-barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.termos-barra-info {
+  font-size: 13px;
+  color: var(--cinza-texto);
+}
+
+.termos-barra-info strong {
+  color: var(--laranja-hover);
+}
+
+.termos-barra-botoes {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.termos-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.termos-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.termos-secao {
+  padding: 18px 22px;
+}
+
+.termos-secao h3 {
+  margin: 0 0 14px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  color: var(--azul);
+}
+
+.termos-secao input[type='color'] {
+  height: 40px;
+  padding: 4px;
+  cursor: pointer;
+}
+
+.termos-secao .field-checkbox {
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.termos-logo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.termos-logo img {
+  max-height: 56px;
+  max-width: 160px;
+  padding: 6px;
+  border-radius: 8px;
+  border: 1px solid var(--cinza-borda);
+}
+
+.termos-assinaturas {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.termos-assinatura {
+  border: 1px solid var(--cinza-borda);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.termos-assinatura.oculta {
+  background: var(--cinza-bg);
+}
+
+.termos-secao > .btn {
+  margin-top: 14px;
+}
+
+.termos-lateral {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.termos-variaveis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.termos-variavel {
+  border: 1px solid var(--cinza-borda);
+  background: var(--cinza-bg);
+  color: var(--azul);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.termos-variavel:hover {
+  border-color: var(--laranja);
+  color: var(--laranja-hover);
+}
+
+.termos-preview {
+  overflow: hidden;
+}
+
+.termos-preview-titulo {
+  padding: 12px 18px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--azul);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  border-bottom: 1px solid var(--cinza-borda);
+}
+
+.termos-preview iframe {
+  display: block;
+  width: 100%;
+  height: calc(100vh - 330px);
+  min-height: 520px;
+  border: 0;
+  background: #525659;
+}
+
+@media (max-width: 1100px) {
+  .termos-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .termos-lateral {
+    position: static;
+  }
+}

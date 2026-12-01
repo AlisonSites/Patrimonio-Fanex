@@ -22,6 +22,7 @@ import {
   FaChartPie,
   FaCogs,
   FaWrench,
+  FaFileSignature,
 } from 'react-icons/fa'
 
 /**
@@ -67,6 +68,7 @@ export const MODULOS = [
       { chave: 'chromebook.assistencias', path: '/chromebook/assistencias', label: 'Assistências Técnicas', icon: <FaWrench />, titulo: 'Cadastro de Assistência Técnica', subtitulo: 'Empresas que consertam os Chromebooks' },
       { chave: 'chromebook.alunos', path: '/chromebook/alunos', label: 'Alunos', icon: <FaUserGraduate />, titulo: 'Cadastro de Alunos', subtitulo: 'Alunos e suas turmas' },
       { chave: 'chromebook.turmas', path: '/chromebook/turmas', label: 'Turmas', icon: <FaChalkboardTeacher />, titulo: 'Cadastro de Turmas', subtitulo: 'Turmas por unidade e ano letivo' },
+      { chave: 'chromebook.termos', path: '/chromebook/termos', label: 'Configuração de Termos', icon: <FaFileSignature />, titulo: 'Configuração de Termos', subtitulo: 'Personalize os termos de entrega, manutenção e empréstimo' },
       { chave: 'chromebook.relatorios', path: '/chromebook/relatorios', label: 'Relatórios', icon: <FaChartBar />, titulo: 'Relatórios dos Chromebooks', subtitulo: 'Exporte dados em CSV ou PDF', somenteVer: true },
     ],
   },

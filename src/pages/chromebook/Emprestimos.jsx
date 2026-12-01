@@ -11,7 +11,8 @@ import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import SearchableSelect from '../../components/SearchableSelect.jsx'
 import Badge from '../../components/Badge.jsx'
 import FichaChromebook from './FichaChromebook.jsx'
-import { FaEdit, FaTrash, FaHandHolding, FaUndo, FaIdCard } from 'react-icons/fa'
+import { baixarTermo, gerarTermoAutomatico } from '../../lib/termos.js'
+import { FaEdit, FaTrash, FaHandHolding, FaUndo, FaIdCard, FaFileSignature } from 'react-icons/fa'
 
 const EMPTY_FORM = {
   chromebook_id: '',
@@ -125,12 +126,12 @@ export default function Emprestimos() {
       devolucao_prevista: form.devolucao_prevista || null,
       observacao: form.observacao.trim() || null,
     }
-    let err
+    let err, data
     if (editing) {
       ;({ error: err } = await supabase.from('emprestimos').update(payload).eq('id', editing.id))
     } else {
       payload.registrado_por = usuario?.id != null ? String(usuario.id) : null
-      ;({ error: err } = await supabase.from('emprestimos').insert(payload))
+      ;({ data, error: err } = await supabase.from('emprestimos').insert(payload).select('id').single())
     }
     setSaving(false)
     if (err) {
@@ -141,6 +142,17 @@ export default function Emprestimos() {
     }
     setModalOpen(false)
     load()
+    // Novo empréstimo registrado: gera o termo de empréstimo
+    if (!editing && data?.id) emitirTermo(data.id, true)
+  }
+
+  async function emitirTermo(id, automatico = false) {
+    try {
+      if (automatico) await gerarTermoAutomatico('emprestimo', id)
+      else await baixarTermo('emprestimo', id)
+    } catch (e) {
+      setError(`Não foi possível gerar o termo de empréstimo: ${e.message}`)
+    }
   }
 
   function openDevolucao(row) {
@@ -300,6 +312,7 @@ export default function Emprestimos() {
                             <button className="icon-btn" title="Registrar devolução" onClick={() => openDevolucao(row)}><FaUndo /></button>
                           )}
                           <button className="icon-btn" title="Ficha do Chromebook" onClick={() => setFichaId(row.chromebook_id)}><FaIdCard /></button>
+                          <button className="icon-btn" title="Termo de empréstimo (PDF)" onClick={() => emitirTermo(row.id)}><FaFileSignature /></button>
                           {podeEditar && <button className="icon-btn" title="Editar" onClick={() => openEdit(row)}><FaEdit /></button>}
                           {podeEditar && <button className="icon-btn danger" title="Excluir" onClick={() => setDeleting(row)}><FaTrash /></button>}
                         </div>

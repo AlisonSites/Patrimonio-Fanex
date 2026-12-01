@@ -16,7 +16,7 @@ const MARGEM = 30
 // A logo tem bastante área transparente em volta; recorta só a parte desenhada
 // para ela ficar do tamanho certo no cabeçalho. Carrega uma vez só.
 let logoPromise = null
-function carregarLogo() {
+export function carregarLogo() {
   if (!logoPromise) {
     logoPromise = new Promise((resolve) => {
       const img = new Image()

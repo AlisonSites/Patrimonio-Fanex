@@ -8,7 +8,8 @@ import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import SearchableSelect from '../../components/SearchableSelect.jsx'
 import Badge from '../../components/Badge.jsx'
 import FichaChromebook from './FichaChromebook.jsx'
-import { FaEdit, FaTrash, FaLaptop, FaIdCard } from 'react-icons/fa'
+import { baixarTermo, gerarTermoAutomatico } from '../../lib/termos.js'
+import { FaEdit, FaTrash, FaLaptop, FaIdCard, FaFileSignature } from 'react-icons/fa'
 
 const EMPTY_FORM = { numero_serie: '', marca: '', aluno_id: '', status: 'disponivel', observacao: '' }
 
@@ -104,11 +105,11 @@ export default function Chromebooks({ propriedade }) {
     }
     if (!statusControladoPeloSistema) payload.status = form.status
 
-    let err
+    let err, data
     if (editing) {
       ;({ error: err } = await supabase.from('chromebooks').update(payload).eq('id', editing.id))
     } else {
-      ;({ error: err } = await supabase.from('chromebooks').insert(payload))
+      ;({ data, error: err } = await supabase.from('chromebooks').insert(payload).select('id').single())
     }
     setSaving(false)
     if (err) {
@@ -117,6 +118,19 @@ export default function Chromebooks({ propriedade }) {
     }
     setModalOpen(false)
     load()
+    // Aluno vinculado agora (novo Chromebook ou troca de aluno): gera o termo de entrega
+    const alunoNovo = doAluno && payload.aluno_id && (!editing || String(editing.aluno_id) !== String(payload.aluno_id))
+    if (alunoNovo) emitirTermo(editing?.id ?? data?.id, true)
+  }
+
+  async function emitirTermo(id, automatico = false) {
+    if (!id) return
+    try {
+      if (automatico) await gerarTermoAutomatico('entrega', id)
+      else await baixarTermo('entrega', id)
+    } catch (e) {
+      setError(`Não foi possível gerar o termo de entrega: ${e.message}`)
+    }
   }
 
   async function handleDelete() {
@@ -227,6 +241,9 @@ export default function Chromebooks({ propriedade }) {
                       <td>
                         <div className="row-actions">
                           <button className="icon-btn" title="Ver ficha e histórico" onClick={() => setFichaId(row.id)}><FaIdCard /></button>
+                          {doAluno && row.aluno_id && (
+                            <button className="icon-btn" title="Termo de entrega (PDF)" onClick={() => emitirTermo(row.id)}><FaFileSignature /></button>
+                          )}
                           {podeEditar && <button className="icon-btn" title="Editar" onClick={() => openEdit(row)}><FaEdit /></button>}
                           {podeEditar && <button className="icon-btn danger" title="Excluir" onClick={() => setDeleting(row)}><FaTrash /></button>}
                         </div>

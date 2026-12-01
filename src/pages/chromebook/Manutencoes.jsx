@@ -12,7 +12,8 @@ import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import SearchableSelect from '../../components/SearchableSelect.jsx'
 import Badge from '../../components/Badge.jsx'
 import FichaChromebook from './FichaChromebook.jsx'
-import { FaEdit, FaTrash, FaTools, FaIdCard, FaCheck, FaHandHolding } from 'react-icons/fa'
+import { baixarTermo, gerarTermoAutomatico } from '../../lib/termos.js'
+import { FaEdit, FaTrash, FaTools, FaIdCard, FaCheck, FaHandHolding, FaFileSignature } from 'react-icons/fa'
 
 const EMPTY_FORM = {
   chromebook_id: '',
@@ -167,6 +168,17 @@ export default function Manutencoes() {
     setModalOpen(false)
     montarAviso({ ...payload, id: editing?.id ?? data?.id }, cbSelecionado)
     load()
+    // Nova manutenção registrada: gera o termo de manutenção
+    if (!editing && data?.id) emitirTermo(data.id, true)
+  }
+
+  async function emitirTermo(id, automatico = false) {
+    try {
+      if (automatico) await gerarTermoAutomatico('manutencao', id)
+      else await baixarTermo('manutencao', id)
+    } catch (e) {
+      setError(`Não foi possível gerar o termo de manutenção: ${e.message}`)
+    }
   }
 
   // Depois de salvar, sugere o próximo passo: emprestar um substituto ou recolher o emprestado
@@ -333,6 +345,7 @@ export default function Manutencoes() {
                       <td>
                         <div className="row-actions">
                           <button className="icon-btn" title="Ficha do Chromebook" onClick={() => setFichaId(row.chromebook_id)}><FaIdCard /></button>
+                          <button className="icon-btn" title="Termo de manutenção (PDF)" onClick={() => emitirTermo(row.id)}><FaFileSignature /></button>
                           {podeEditar && aberta && <button className="icon-btn" title="Finalizar manutenção" onClick={() => setFinalizando(row)}><FaCheck /></button>}
                           {podeEditar && <button className="icon-btn" title="Editar" onClick={() => openEdit(row)}><FaEdit /></button>}
                           {podeEditar && <button className="icon-btn danger" title="Excluir" onClick={() => setDeleting(row)}><FaTrash /></button>}
