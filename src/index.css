@@ -1638,6 +1638,7 @@ table.data-table {
   min-height: calc(100vh - 64px - 56px);
   display: flex;
   flex-direction: column;
+
 }
 
 .hub-hero {

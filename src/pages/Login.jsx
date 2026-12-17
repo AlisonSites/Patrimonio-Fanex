@@ -5,6 +5,7 @@ import PasswordInput from '../components/PasswordInput.jsx'
 import { carregarPerfil, salvarUsuarioLogado } from '../lib/auth.js'
 import { emailValido, formatarCpf } from '../lib/utils.js'
 import Logo from '../assets/logo-branco.png'
+import LogoPrincipal from '../assets/LOGO FANEX.png'
 import './Login.css'
 
 // O campo aceita CPF ou e-mail: só aplica a máscara de CPF enquanto
@@ -87,7 +88,7 @@ export default function Login() {
 
   return (
     <div className="login-tela">
-      <div className="login-marca">
+      {/* <div className="login-marca">
         <div className="login-marca-brand">
           <div className="logo-mark">
             <img src={Logo} alt="" id='Logo-login'/>
@@ -99,19 +100,20 @@ export default function Login() {
           Acesse com seu CPF ou e-mail e senha para gerenciar o patrimônio da instituição, os
           Chromebooks dos alunos e da escola, empréstimos e manutenções.
         </p>
-      </div>
+      </div> */}
 
       <div className="login-cartao">
         <form className="login-form card" onSubmit={handleSubmit} noValidate>
-          {/* <img src={Logo} alt="" id='Logo-Login-Form'/> */}
+          <img src={LogoPrincipal} alt="" id='Logo-Login-Form'/>
+          <hr />
           <h2 className="login-form-titulo">Entrar</h2>
 
           <div className="field full">
-            <label htmlFor="login">CPF ou e-mail</label>
+            <label htmlFor="login">Login</label>
             <input
               id="login"
               type="text"
-              placeholder="000.000.000-00 ou nome@exemplo.com"
+              placeholder="Faça seu login com CPF ou Email..."
               value={login}
               onChange={(e) => setLogin(ehEmail(e.target.value) ? e.target.value : formatarCpf(e.target.value))}
               autoCapitalize="none"

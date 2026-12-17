@@ -3,11 +3,16 @@
   display: grid;
   grid-template-columns: 1.1fr 1fr;
   background: var(--cinza-bg);
+ background: 
+  linear-gradient(#00004587, #00004587),
+  url(../assets/Logo-fundo-principal.png);
+  background-position: center;
+  background-size: cover;
+  border-top: 25px solid var(--laranja);
+  border-bottom: 25px solid var(--laranja);
 }
 
 .login-marca {
-  background: var(--azul);
-  background-image: var(--degrade);
   color: var(--branco);
   padding: 64px;
   display: flex;
@@ -32,7 +37,11 @@
   height: 480px;
   top: -200px;
   right: -180px;
-  background: radial-gradient(circle, rgba(96, 165, 250, 0.35), transparent 70%);
+  background: radial-gradient(
+    circle,
+    rgba(96, 165, 250, 0.35),
+    transparent 70%
+  );
 }
 
 .login-marca::after {
@@ -50,6 +59,7 @@
 
 .login-form.card {
   border-radius: 18px;
+  border-top: 5px solid var(--laranja);
   box-shadow: 0 18px 40px -16px rgba(0, 0, 69, 0.3);
 }
 
@@ -72,19 +82,18 @@
 
 #Logo-login {
   width: 250px;
-
 }
 
 #Logo-Login-Form {
   width: 230px;
-  height: 100px;
-  padding: 10px;
-  background-color: var(--laranja);
-  border-radius: 15px;
-  margin: auto;
   display: block;
-  object-fit: cover;
-  box-shadow: 2px 2px 5px #3333338a;
+  margin: auto;
+  margin-top: -50px;
+  margin-bottom: -50px;
+}
+
+.card hr{
+  width: 100%;
 }
 
 .login-marca-brand h1 {
@@ -111,6 +120,7 @@
   align-items: center;
   justify-content: center;
   padding: 40px;
+  margin-left: -150px;
 }
 
 .login-form {
@@ -120,7 +130,9 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
+  
 }
+
 
 .login-form-titulo {
   font-size: 22px;
@@ -138,8 +150,6 @@
   .login-tela {
     grid-template-columns: 1fr;
   }
-
-
 
   .login-marca {
     padding: 40px 32px;
@@ -162,6 +172,7 @@
 
   .login-cartao {
     padding: 20px;
+    margin-left: 0;
   }
 
   .login-form {
