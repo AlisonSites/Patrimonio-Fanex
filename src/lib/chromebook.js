@@ -4,9 +4,10 @@ import { codigoGenerico, todayISO } from './utils.js'
 
 export const STATUS_CHROMEBOOK = {
   disponivel: { label: 'Disponível', tom: 'verde' },
+  comaescola: { label: 'Com a escola', tom: 'roxo' },
+  foradeuso: { label: 'Fora de uso', tom: 'cinza' },
   emprestado: { label: 'Emprestado', tom: 'azul' },
   manutencao: { label: 'Em manutenção', tom: 'laranja' },
-  baixado: { label: 'Baixado', tom: 'cinza' },
 }
 
 // Para Chromebook do aluno, "disponível" significa que está com o aluno

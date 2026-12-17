@@ -314,7 +314,8 @@ export default function Chromebooks({ propriedade }) {
               ) : (
                 <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
                   <option value="disponivel">{doAluno ? 'Com o aluno' : 'Disponível'}</option>
-                  <option value="baixado">Baixado (fora de uso)</option>
+                  <option value="Com a escola">Com a escola</option>
+                  <option value="Fora de uso">Fora de uso</option>
                 </select>
               )}
             </div>
