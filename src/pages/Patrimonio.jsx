@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase, NOTAS_FISCAIS_BUCKET, FOTOS_PATRIMONIO_BUCKET } from '../lib/supabaseClient.js'
 import { patrimonioCodigo, formatCurrency, formatDate, todayISO } from '../lib/utils.js'
 import Modal from '../components/Modal.jsx'
@@ -7,11 +7,30 @@ import StatusBadge from '../components/StatusBadge.jsx'
 import FichaPatrimonio from '../components/FichaPatrimonio.jsx'
 import FileCaptureField from '../components/FileCaptureField.jsx'
 import SearchableSelect from '../components/SearchableSelect.jsx'
-import { FaEdit, FaTrash, FaPaperclip, FaInbox, FaIdCard, FaCamera, FaImage, FaStar, FaTimes } from 'react-icons/fa'
+import { FaEdit, FaTrash, FaPaperclip, FaInbox, FaIdCard, FaCamera, FaImage, FaStar, FaTimes, FaChevronDown, FaPlus, FaLayerGroup } from 'react-icons/fa'
 import { usePodeEditar } from '../lib/permissoes.js'
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100]
 const MAX_FOTOS = 10
+const MAX_LOTE = 200
+
+// Campos que podem ter um valor diferente em cada item do cadastro em lote.
+// Os demais campos do formulário são iguais para todos os itens.
+const CAMPOS_LOTE = [
+  { key: 'numero_serie', label: 'Nº de Série' },
+  { key: 'nome', label: 'Nome' },
+  { key: 'modelo', label: 'Modelo' },
+  { key: 'valor_compra', label: 'Valor de Compra', type: 'number' },
+  { key: 'valor_original', label: 'Valor Original', type: 'number' },
+  { key: 'setor_id', label: 'Setor', type: 'setor' },
+  { key: 'responsavel_id', label: 'Responsável', type: 'responsavel' },
+  { key: 'observacao', label: 'Observação' },
+]
+
+function novoPathArquivo(nome) {
+  const ext = nome.split('.').pop()
+  return `${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`
+}
 
 // Fotos do patrimônio em ordem (a primeira é a principal). Registros antigos
 // só têm a coluna "foto"; nesse caso ela vira uma lista de uma foto.
@@ -66,6 +85,16 @@ export default function Patrimonio() {
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(null)
 
+  // Menu do botão "Novo Patrimônio" (individual ou em lote)
+  const [menuNovoAberto, setMenuNovoAberto] = useState(false)
+  const menuNovoRef = useRef(null)
+
+  // Cadastro em lote: quantidade, campos que mudam por item e os valores de cada item
+  const [lote, setLote] = useState(false)
+  const [quantidadeLote, setQuantidadeLote] = useState(2)
+  const [camposVariaveis, setCamposVariaveis] = useState(['numero_serie'])
+  const [itensLote, setItensLote] = useState([])
+
   // URLs assinadas das miniaturas de foto exibidas na tabela (path -> url)
   const [thumbUrls, setThumbUrls] = useState({})
 
@@ -107,13 +136,76 @@ export default function Patrimonio() {
 
   useEffect(() => { load(); loadAuxData() }, [])
 
-  function openNew() {
+  // Fecha o menu do botão "Novo Patrimônio" ao clicar fora dele
+  useEffect(() => {
+    if (!menuNovoAberto) return
+    function fechar(e) {
+      if (!menuNovoRef.current?.contains(e.target)) setMenuNovoAberto(false)
+    }
+    document.addEventListener('mousedown', fechar)
+    return () => document.removeEventListener('mousedown', fechar)
+  }, [menuNovoAberto])
+
+  function openNew(emLote = false) {
     setError('')
+    setMenuNovoAberto(false)
     setForm(EMPTY_FORM)
     setNovoArquivo(null)
     limparFotosForm()
     setEditing(null)
+    setLote(emLote)
+    setQuantidadeLote(2)
+    setCamposVariaveis(['numero_serie'])
+    setItensLote([])
     setModalOpen(true)
+  }
+
+  // Marca/desmarca um campo variável, mantendo a ordem de CAMPOS_LOTE nas colunas
+  function alternarCampoVariavel(key) {
+    setCamposVariaveis((prev) => (
+      prev.includes(key)
+        ? prev.filter((k) => k !== key)
+        : CAMPOS_LOTE.map((c) => c.key).filter((k) => k === key || prev.includes(k))
+    ))
+  }
+
+  function setValorItem(index, campo, valor) {
+    setItensLote((prev) => {
+      const novo = [...prev]
+      novo[index] = { ...novo[index], [campo]: valor }
+      return novo
+    })
+  }
+
+  // Colar uma lista (ex.: uma coluna do Excel) numa célula distribui as linhas
+  // pelos itens a partir daquele, um valor por item.
+  function handleColarItem(e, index, campo) {
+    const linhas = e.clipboardData.getData('text').split(/\r?\n/).map((l) => l.trim())
+    while (linhas.length && linhas[linhas.length - 1] === '') linhas.pop()
+    if (linhas.length <= 1) return
+    e.preventDefault()
+    setItensLote((prev) => {
+      const novo = [...prev]
+      linhas.slice(0, quantidadeLote - index).forEach((valor, i) => {
+        novo[index + i] = { ...novo[index + i], [campo]: valor }
+      })
+      return novo
+    })
+  }
+
+  // Valores finais de cada item do lote: os campos marcados vêm da tabela
+  // (item a item) e os demais vêm do formulário, iguais para todos.
+  function valoresDosItensLote() {
+    return Array.from({ length: quantidadeLote }, (_, i) => {
+      const valores = { ...form }
+      for (const campo of camposVariaveis) valores[campo] = itensLote[i]?.[campo] ?? ''
+      return valores
+    })
+  }
+
+  // No lote, os campos marcados como variáveis só aparecem na tabela por item
+  function campoComum(key) {
+    return !(lote && camposVariaveis.includes(key))
   }
 
   function openEdit(row) {
@@ -142,6 +234,7 @@ export default function Patrimonio() {
     setFotosForm(paths.map((path) => ({ key: path, path })))
     carregarThumbs(paths)
     setEditing(row)
+    setLote(false)
     setModalOpen(true)
     setFicha(null)
   }
@@ -185,17 +278,75 @@ export default function Patrimonio() {
     return setores.filter((s) => String(s.unidade_id) === String(form.unidade_id))
   }, [setores, form.unidade_id])
 
+  function montarPayload(valores, notaFiscalPath, fotos) {
+    return {
+      modelo: valores.modelo,
+      nome: valores.nome,
+      numero_serie: valores.numero_serie,
+      nota_fiscal_numero: valores.nota_fiscal_numero,
+      nota_fiscal_arquivo: notaFiscalPath || null,
+      foto: fotos[0] || null,
+      fotos,
+      data_aquisicao: valores.data_aquisicao || null,
+      valor_original: valores.valor_original === '' ? null : Number(valores.valor_original),
+      valor_compra: valores.valor_compra === '' ? null : Number(valores.valor_compra),
+      vencimento_garantia: valores.vencimento_garantia || null,
+      tipo_id: valores.tipo_id || null,
+      unidade_id: valores.unidade_id || null,
+      setor_id: valores.setor_id || null,
+      responsavel_id: valores.responsavel_id || null,
+      fornecedor_id: valores.fornecedor_id || null,
+      observacao: valores.observacao,
+      status: valores.status || 'ativo',
+    }
+  }
+
+  // Cada item do lote recebe sua própria cópia das fotos, para que remover a
+  // foto de um patrimônio não apague a dos outros.
+  async function copiarFotos(fotos, novasFotos) {
+    const copias = []
+    for (const path of fotos) {
+      const destino = novoPathArquivo(path)
+      const { error: copyErr } = await supabase.storage.from(FOTOS_PATRIMONIO_BUCKET).copy(path, destino)
+      if (copyErr) {
+        // Sem permissão de cópia no bucket: envia o arquivo de novo
+        const original = novasFotos.find((f) => f.path === path)
+        if (!original) throw copyErr
+        const { error: uploadErr } = await supabase.storage
+          .from(FOTOS_PATRIMONIO_BUCKET)
+          .upload(destino, original.file, { upsert: false })
+        if (uploadErr) throw uploadErr
+      }
+      copias.push(destino)
+    }
+    return copias
+  }
+
   async function handleSave(e) {
     e.preventDefault()
-    setSaving(true)
     setError('')
 
+    let itens = null
+    if (lote) {
+      if (!Number.isInteger(quantidadeLote) || quantidadeLote < 1 || quantidadeLote > MAX_LOTE) {
+        setError(`Informe uma quantidade entre 1 e ${MAX_LOTE}.`)
+        return
+      }
+      itens = valoresDosItensLote()
+      const series = itens.map((v) => (v.numero_serie || '').trim()).filter(Boolean)
+      const repetida = series.find((s, i) => series.indexOf(s) !== i)
+      if (repetida) {
+        setError(`O número de série "${repetida}" aparece em mais de um item do lote.`)
+        return
+      }
+    }
+
+    setSaving(true)
     let notaFiscalPath = form.nota_fiscal_arquivo
 
     try {
       if (novoArquivo) {
-        const ext = novoArquivo.name.split('.').pop()
-        const path = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`
+        const path = novoPathArquivo(novoArquivo.name)
         const { error: uploadErr } = await supabase.storage
           .from(NOTAS_FISCAIS_BUCKET)
           .upload(path, novoArquivo, { upsert: false })
@@ -205,43 +356,30 @@ export default function Patrimonio() {
 
       // Envia as fotos novas e monta a lista final, mantendo a ordem da tela
       const fotos = []
+      const novasFotos = []
       for (const foto of fotosForm) {
         if (foto.path) { fotos.push(foto.path); continue }
-        const ext = foto.file.name.split('.').pop()
-        const path = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`
+        const path = novoPathArquivo(foto.file.name)
         const { error: uploadErr } = await supabase.storage
           .from(FOTOS_PATRIMONIO_BUCKET)
           .upload(path, foto.file, { upsert: false })
         if (uploadErr) throw uploadErr
         fotos.push(path)
-      }
-
-      const payload = {
-        modelo: form.modelo,
-        nome: form.nome,
-        numero_serie: form.numero_serie,
-        nota_fiscal_numero: form.nota_fiscal_numero,
-        nota_fiscal_arquivo: notaFiscalPath || null,
-        foto: fotos[0] || null,
-        fotos,
-        data_aquisicao: form.data_aquisicao || null,
-        valor_original: form.valor_original === '' ? null : Number(form.valor_original),
-        valor_compra: form.valor_compra === '' ? null : Number(form.valor_compra),
-        vencimento_garantia: form.vencimento_garantia || null,
-        tipo_id: form.tipo_id || null,
-        unidade_id: form.unidade_id || null,
-        setor_id: form.setor_id || null,
-        responsavel_id: form.responsavel_id || null,
-        fornecedor_id: form.fornecedor_id || null,
-        observacao: form.observacao,
-        status: form.status || 'ativo',
+        novasFotos.push({ path, file: foto.file })
       }
 
       let err
       if (editing) {
-        ; ({ error: err } = await supabase.from('patrimonios').update(payload).eq('id', editing.id))
+        ; ({ error: err } = await supabase.from('patrimonios').update(montarPayload(form, notaFiscalPath, fotos)).eq('id', editing.id))
+      } else if (lote) {
+        const payloads = []
+        for (let i = 0; i < itens.length; i++) {
+          const fotosItem = i === 0 ? fotos : await copiarFotos(fotos, novasFotos)
+          payloads.push(montarPayload(itens[i], notaFiscalPath, fotosItem))
+        }
+        ; ({ error: err } = await supabase.from('patrimonios').insert(payloads))
       } else {
-        ; ({ error: err } = await supabase.from('patrimonios').insert(payload))
+        ; ({ error: err } = await supabase.from('patrimonios').insert(montarPayload(form, notaFiscalPath, fotos)))
       }
       if (err) throw err
 
@@ -409,7 +547,30 @@ export default function Patrimonio() {
               <option value="inativo">Inativo</option>
             </select>
           </div>
-          {podeEditar && <button className="btn btn-primary" onClick={openNew}>+ Novo Patrimônio</button>}
+          {podeEditar && (
+            <div className="dropdown" ref={menuNovoRef}>
+              <button
+                className="btn btn-primary"
+                onClick={() => setMenuNovoAberto((v) => !v)}
+                aria-haspopup="menu"
+                aria-expanded={menuNovoAberto}
+              >
+                + Novo Patrimônio <FaChevronDown size={11} />
+              </button>
+              {menuNovoAberto && (
+                <div className="dropdown-menu" role="menu">
+                  <button className="dropdown-item" role="menuitem" onClick={() => openNew(false)}>
+                    <FaPlus />
+                    <span><strong>Cadastro individual</strong><small>Um patrimônio por vez</small></span>
+                  </button>
+                  <button className="dropdown-item" role="menuitem" onClick={() => openNew(true)}>
+                    <FaLayerGroup />
+                    <span><strong>Cadastro em lote</strong><small>Vários itens de uma vez</small></span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="table-wrap">
@@ -507,25 +668,122 @@ export default function Patrimonio() {
       {modalOpen && (
         <Modal
           error={error}
-          title={editing ? 'Editar Patrimônio' : 'Novo Patrimônio'}
+          title={editing ? 'Editar Patrimônio' : lote ? 'Novo Patrimônio em Lote' : 'Novo Patrimônio'}
           onClose={() => setModalOpen(false)}
-          maxWidth={760}
+          maxWidth={lote ? 960 : 760}
           footer={
             <>
               <button className="btn btn-secondary" onClick={() => setModalOpen(false)}>Cancelar</button>
               <button className="btn btn-primary" form="patrimonio-form" type="submit" disabled={saving}>
-                {saving ? 'Salvando...' : 'Salvar'}
+                {saving ? 'Salvando...' : lote ? `Salvar ${quantidadeLote || 0} patrimônio(s)` : 'Salvar'}
               </button>
             </>
           }
         >
           <form id="patrimonio-form" className="form-grid" onSubmit={handleSave}>
-            <div className="field full">
-              <label>ID do Patrimônio</label>
-              <div className="field-readonly">
-                {editing ? patrimonioCodigo(editing.id) : 'Gerado automaticamente ao salvar'}
+            {lote ? (
+              <>
+                <div className="field">
+                  <label>Quantidade de itens</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max={MAX_LOTE}
+                    value={quantidadeLote || ''}
+                    onChange={(e) => setQuantidadeLote(e.target.value === '' ? 0 : Math.min(MAX_LOTE, Math.max(0, Math.floor(Number(e.target.value)))))}
+                  />
+                </div>
+                <div className="field">
+                  <label>ID do Patrimônio</label>
+                  <div className="field-readonly">Um ID para cada item, gerado ao salvar</div>
+                </div>
+
+                <div className="field full">
+                  <label>O que muda de um item para outro?</label>
+                  <div className="checkbox-group">
+                    {CAMPOS_LOTE.map((c) => (
+                      <label key={c.key} className={`checkbox-chip ${camposVariaveis.includes(c.key) ? 'ativo' : ''}`}>
+                        <input
+                          type="checkbox"
+                          checked={camposVariaveis.includes(c.key)}
+                          onChange={() => alternarCampoVariavel(c.key)}
+                        />
+                        {c.label}
+                      </label>
+                    ))}
+                  </div>
+                  <small className="hint">
+                    Os campos marcados são preenchidos item a item na tabela abaixo. Os demais campos do formulário valem para todos os itens.
+                  </small>
+                </div>
+
+                {camposVariaveis.length > 0 && quantidadeLote > 0 && (
+                  <div className="field full">
+                    <label>Valores por item</label>
+                    <div className="lote-tabela-wrap">
+                      <table className="data-table lote-tabela">
+                        <thead>
+                          <tr>
+                            <th>#</th>
+                            {camposVariaveis.map((key) => (
+                              <th key={key}>{CAMPOS_LOTE.find((c) => c.key === key).label}</th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {Array.from({ length: quantidadeLote }, (_, i) => (
+                            <tr key={i}>
+                              <td>{i + 1}</td>
+                              {camposVariaveis.map((key) => {
+                                const campo = CAMPOS_LOTE.find((c) => c.key === key)
+                                const valor = itensLote[i]?.[key] ?? ''
+                                if (campo.type === 'setor' || campo.type === 'responsavel') {
+                                  const lista = campo.type === 'setor' ? setoresDaUnidade : responsaveis
+                                  return (
+                                    <td key={key}>
+                                      <select value={valor} onChange={(e) => setValorItem(i, key, e.target.value)}>
+                                        <option value="">— Selecione —</option>
+                                        {lista.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
+                                      </select>
+                                    </td>
+                                  )
+                                }
+                                return (
+                                  <td key={key}>
+                                    <input
+                                      type={campo.type === 'number' ? 'number' : 'text'}
+                                      step={campo.type === 'number' ? '0.01' : undefined}
+                                      min={campo.type === 'number' ? '0' : undefined}
+                                      value={valor}
+                                      onChange={(e) => setValorItem(i, key, e.target.value)}
+                                      onPaste={campo.type === 'number' ? undefined : (e) => handleColarItem(e, i, key)}
+                                    />
+                                  </td>
+                                )
+                              })}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <small className="hint">
+                      Dica: copie uma coluna do Excel (ex.: os números de série) e cole na primeira linha para preencher todas de uma vez.
+                    </small>
+                  </div>
+                )}
+
+                <div className="field full">
+                  <div className="lote-divisor">Valores comuns a todos os itens</div>
+                </div>
+              </>
+            ) : (
+              <div className="field full">
+                <label>ID do Patrimônio</label>
+                <div className="field-readonly">
+                  {editing ? patrimonioCodigo(editing.id) : 'Gerado automaticamente ao salvar'}
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="field full">
               <label>Fotos do Produto (opcional, até {MAX_FOTOS})</label>
@@ -565,19 +823,25 @@ export default function Patrimonio() {
               )}
             </div>
 
-            <div className="field">
-              <label>Nome do Patrimônio</label>
-              <input  value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} />
-            </div>
-            <div className="field">
-              <label>Modelo do Patrimônio</label>
-              <input  value={form.modelo} onChange={(e) => setForm({ ...form, modelo: e.target.value })} />
-            </div>
+            {campoComum('nome') && (
+              <div className="field">
+                <label>Nome do Patrimônio</label>
+                <input  value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} />
+              </div>
+            )}
+            {campoComum('modelo') && (
+              <div className="field">
+                <label>Modelo do Patrimônio</label>
+                <input  value={form.modelo} onChange={(e) => setForm({ ...form, modelo: e.target.value })} />
+              </div>
+            )}
 
-            <div className="field">
-              <label>Número de Série</label>
-              <input  value={form.numero_serie} onChange={(e) => setForm({ ...form, numero_serie: e.target.value })} />
-            </div>
+            {campoComum('numero_serie') && (
+              <div className="field">
+                <label>Número de Série</label>
+                <input  value={form.numero_serie} onChange={(e) => setForm({ ...form, numero_serie: e.target.value })} />
+              </div>
+            )}
             <div className="field">
               <label>Número da Nota Fiscal</label>
               <input value={form.nota_fiscal_numero} onChange={(e) => setForm({ ...form, nota_fiscal_numero: e.target.value })} />
@@ -611,14 +875,18 @@ export default function Patrimonio() {
               <input type="date" value={form.vencimento_garantia} onChange={(e) => setForm({ ...form, vencimento_garantia: e.target.value })} />
             </div>
 
-            <div className="field">
-              <label>Valor Original</label>
-              <input type="number" step="0.01" min="0" value={form.valor_original} onChange={(e) => setForm({ ...form, valor_original: e.target.value })} />
-            </div>
-            <div className="field">
-              <label>Valor de Compra</label>
-              <input type="number" step="0.01" min="0" value={form.valor_compra} onChange={(e) => setForm({ ...form, valor_compra: e.target.value })} />
-            </div>
+            {campoComum('valor_original') && (
+              <div className="field">
+                <label>Valor Original</label>
+                <input type="number" step="0.01" min="0" value={form.valor_original} onChange={(e) => setForm({ ...form, valor_original: e.target.value })} />
+              </div>
+            )}
+            {campoComum('valor_compra') && (
+              <div className="field">
+                <label>Valor de Compra</label>
+                <input type="number" step="0.01" min="0" value={form.valor_compra} onChange={(e) => setForm({ ...form, valor_compra: e.target.value })} />
+              </div>
+            )}
 
             <div className="field">
               <label>Tipo</label>
@@ -646,35 +914,45 @@ export default function Patrimonio() {
               <label>Unidade</label>
               <SearchableSelect
                 value={form.unidade_id}
-                onChange={(v) => setForm({ ...form, unidade_id: v, setor_id: '' })}
+                onChange={(v) => {
+                  setForm({ ...form, unidade_id: v, setor_id: '' })
+                  // Os setores escolhidos por item podem não pertencer à nova unidade
+                  setItensLote((prev) => prev.map((item) => (item ? { ...item, setor_id: '' } : item)))
+                }}
                 placeholder="Selecione a unidade"
                 options={unidades.map((u) => ({ value: u.id, label: u.nome }))}
               />
             </div>
-            <div className="field">
-              <label>Setor</label>
-              <SearchableSelect
-                value={form.setor_id}
-                onChange={(v) => setForm({ ...form, setor_id: v })}
-                placeholder="Selecione o setor"
-                options={setoresDaUnidade.map((s) => ({ value: s.id, label: s.nome }))}
-              />
-            </div>
+            {campoComum('setor_id') && (
+              <div className="field">
+                <label>Setor</label>
+                <SearchableSelect
+                  value={form.setor_id}
+                  onChange={(v) => setForm({ ...form, setor_id: v })}
+                  placeholder="Selecione o setor"
+                  options={setoresDaUnidade.map((s) => ({ value: s.id, label: s.nome }))}
+                />
+              </div>
+            )}
 
-            <div className="field full">
-              <label>Responsável</label>
-              <SearchableSelect
-                value={form.responsavel_id}
-                onChange={(v) => setForm({ ...form, responsavel_id: v })}
-                placeholder="Selecione o responsável"
-                options={responsaveis.map((r) => ({ value: r.id, label: r.nome }))}
-              />
-            </div>
+            {campoComum('responsavel_id') && (
+              <div className="field full">
+                <label>Responsável</label>
+                <SearchableSelect
+                  value={form.responsavel_id}
+                  onChange={(v) => setForm({ ...form, responsavel_id: v })}
+                  placeholder="Selecione o responsável"
+                  options={responsaveis.map((r) => ({ value: r.id, label: r.nome }))}
+                />
+              </div>
+            )}
 
-            <div className="field full">
-              <label>Observação</label>
-              <textarea value={form.observacao} onChange={(e) => setForm({ ...form, observacao: e.target.value })} />
-            </div>
+            {campoComum('observacao') && (
+              <div className="field full">
+                <label>Observação</label>
+                <textarea value={form.observacao} onChange={(e) => setForm({ ...form, observacao: e.target.value })} />
+              </div>
+            )}
 
             <div className="field full">
               <label>Status</label>
